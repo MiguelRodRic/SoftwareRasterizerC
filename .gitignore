@@ -1,0 +1,11 @@
+/*
+
+!.gitignore
+!.gitattributes
+!README.md
+!LICENSE
+
+!source/
+!source/**
+!assets/
+!assets/**
