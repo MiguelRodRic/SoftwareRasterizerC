@@ -7,7 +7,7 @@
 
 const char* meshFileNames[] =
 {
-    "assets/utah_teapot_detailed.obj",
+    "assets/utah_teapot.obj",
     "assets/model.obj",
     "assets/Gun.obj",
     "assets/sting-sword.obj",
@@ -24,12 +24,6 @@ enum FileMeshSamples
     FileMeshMax = FILE_MESH_COUNT
 };
 
-typedef struct
-{
-    Mesh meshData;
-    bool loaded;
-} FileMesh;
-
 FileMesh fileMeshes[FILE_MESH_COUNT];
 
 struct
@@ -40,12 +34,12 @@ struct
 
     float3 rectangleVertices[4];
     float3 rectangleColors[4];
-    uint32_t rectangleIndices[6];
+    VertexIndex rectangleIndices[6];
     uint32_t rectangleIndexCount;
 
     float3 cubeVertices[24];
     float3 cubeColors[24];
-    uint32_t cubeIndices[36];
+    VertexIndex cubeIndices[36];
     uint32_t cubeIndexCount;
 } SampleMeshes =
 {
@@ -80,8 +74,12 @@ struct
     },
     .rectangleIndices =
     {
-        0, 1, 2,
-        2, 1, 3
+        {{ 0}, { 0}, { 0}},
+        {{ 1}, { 1}, { 1}},
+        {{ 2}, { 2}, { 2}},
+        {{ 2}, { 2}, { 2}},
+        {{ 1}, { 1}, { 1}},
+        {{ 3}, { 3}, { 3}},
     },
     .rectangleIndexCount = 6,
 
@@ -164,28 +162,52 @@ struct
     .cubeIndices =
     {
         // -X face
-         0,  2,  1,
-         1,  2,  3,
+        {{ 0}, { 0}, { 0}},
+        {{ 2}, { 2}, { 2}},
+        {{ 1}, { 1}, { 1}},
+        {{ 1}, { 1}, { 1}},
+        {{ 2}, { 2}, { 2}},
+        {{ 3}, { 3}, { 3}},
 
-         // +X face
-          4,  5,  6,
-          6,  5,  7,
+        // +X face
+        {{ 4}, { 4}, { 4}},
+        {{ 5}, { 5}, { 5}},
+        {{ 6}, { 6}, { 6}},
+        {{ 6}, { 6}, { 6}},
+        {{ 5}, { 5}, { 5}},
+        {{ 7}, { 7}, { 7}},
 
-          // -Y face
-           8, 9, 10,
-          10, 9, 11,
+        // -Y face
+        {{ 8}, { 8}, { 8}},
+        {{ 9}, { 9}, { 9}},
+        {{10}, {10}, {10}},
+        {{10}, {10}, {10}},
+        {{ 9}, { 9}, { 9}},
+        {{11}, {11}, {11}},
 
-          // +Y face
-          12, 14, 13,
-          14, 15, 13,
+        // +Y face
+        {{12}, {12}, {12}},
+        {{14}, {14}, {14}},
+        {{13}, {13}, {13}},
+        {{14}, {14}, {14}},
+        {{15}, {15}, {15}},
+        {{13}, {13}, {13}},
 
-          // -Z face
-          16, 18, 17,
-          17, 18, 19,
+        // -Z face
+        {{16}, {16}, {16}},
+        {{18}, {18}, {18}},
+        {{17}, {17}, {17}},
+        {{17}, {17}, {17}},
+        {{18}, {18}, {18}},
+        {{19}, {19}, {19}},
 
-          // +Z face
-          20, 21, 22,
-          21, 23, 22
+        // +Z face
+        {{20}, {20}, {20}},
+        {{21}, {21}, {21}},
+        {{22}, {22}, {22}},
+        {{21}, {21}, {21}},
+        {{23}, {23}, {23}},
+        {{22}, {22}, {22}},
     },
     .cubeIndexCount = 36,
         
@@ -195,14 +217,20 @@ Mesh GetTriangleSampleMesh()
 {
     MeshVertexAttributes vertexAttributes;
     vertexAttributes.vertexPositions = SampleMeshes.triangleVertices;
-    vertexAttributes.vertexColors = SampleMeshes.triangleColors;
+    vertexAttributes.vertexNormals = SampleMeshes.triangleColors;
+    vertexAttributes.vertexUVs = NULL;
+    vertexAttributes.vertexIndices = NULL;
 
     Mesh triangleMesh;
     triangleMesh.transform = GetIdentity4x4();
     triangleMesh.baseColor = (float4){ 1.0f, 0.0f, 0.0, 1.0f };
     triangleMesh.vertexAttributes = vertexAttributes;
-    triangleMesh.counts.vertexCount = SampleMeshes.triangleVertexCount;
-    triangleMesh.indices = NULL;
+    triangleMesh.vertexCount = SampleMeshes.triangleVertexCount;
+    triangleMesh.textureData.width = 0;
+    triangleMesh.textureData.height = 0;
+    triangleMesh.textureData.bpp = 0;
+    triangleMesh.textureData.data = NULL;
+    triangleMesh.usingAlbedoTexture = false;
     
     return triangleMesh;
 }
@@ -211,14 +239,20 @@ Mesh GetRectangleSampleMesh()
 {
     MeshVertexAttributes vertexAttributes;
     vertexAttributes.vertexPositions = SampleMeshes.rectangleVertices;
-    vertexAttributes.vertexColors = SampleMeshes.rectangleColors;
+    vertexAttributes.vertexNormals = SampleMeshes.rectangleColors;
+    vertexAttributes.vertexUVs = NULL;
+    vertexAttributes.vertexIndices = SampleMeshes.rectangleIndices;
 
     Mesh rectangleMesh;
     rectangleMesh.transform = GetIdentity4x4();
     rectangleMesh.baseColor = (float4){ 1.0f, 0.0f, 0.0, 1.0f };
     rectangleMesh.vertexAttributes = vertexAttributes;
-    rectangleMesh.indices = SampleMeshes.rectangleIndices;
-    rectangleMesh.counts.indexCount = SampleMeshes.rectangleIndexCount;
+    rectangleMesh.indexCount = SampleMeshes.rectangleIndexCount;
+    rectangleMesh.textureData.width = 0;
+    rectangleMesh.textureData.height = 0;
+    rectangleMesh.textureData.bpp = 0;
+    rectangleMesh.textureData.data = NULL;
+    rectangleMesh.usingAlbedoTexture = false;
 
     return rectangleMesh;
 }
@@ -227,14 +261,20 @@ Mesh GetCubeSampleMesh()
 {
     MeshVertexAttributes vertexAttributes;
     vertexAttributes.vertexPositions = SampleMeshes.cubeVertices;
-    vertexAttributes.vertexColors = SampleMeshes.cubeColors;
+    vertexAttributes.vertexNormals = SampleMeshes.cubeColors;
+    vertexAttributes.vertexUVs = NULL;
+    vertexAttributes.vertexIndices = SampleMeshes.cubeIndices;
 
     Mesh cubeMesh;
     cubeMesh.transform = GetIdentity4x4();
     cubeMesh.baseColor = (float4){ 1.0f, 0.0f, 0.0, 1.0f };
     cubeMesh.vertexAttributes = vertexAttributes;
-    cubeMesh.indices = SampleMeshes.cubeIndices;
-    cubeMesh.counts.indexCount = SampleMeshes.cubeIndexCount;
+    cubeMesh.indexCount = SampleMeshes.cubeIndexCount;
+    cubeMesh.textureData.width = 0;
+    cubeMesh.textureData.height = 0;
+    cubeMesh.textureData.bpp = 0;
+    cubeMesh.textureData.data = NULL;
+    cubeMesh.usingAlbedoTexture = false;
 
     return cubeMesh;
 }
@@ -247,12 +287,26 @@ void ReleaseLoadedMeshes()
 
         if (mesh->loaded)
         {
-            free(mesh->meshData.vertexAttributes.vertexColors);
-            free(mesh->meshData.vertexAttributes.vertexPositions);
 
-            if (mesh->meshData.indices != NULL)
+            if (mesh->meshData.vertexAttributes.vertexNormals != NULL)
             {
-                free(mesh->meshData.indices);
+                free(mesh->meshData.vertexAttributes.vertexNormals);
+            }
+            if (mesh->meshData.vertexAttributes.vertexPositions != NULL)
+            {
+                free(mesh->meshData.vertexAttributes.vertexPositions);
+            }
+            if (mesh->meshData.vertexAttributes.vertexUVs != NULL)
+            {
+                free(mesh->meshData.vertexAttributes.vertexUVs);
+            }
+            if (mesh->meshData.vertexAttributes.vertexIndices != NULL)
+            {
+                free(mesh->meshData.vertexAttributes.vertexIndices);
+            }
+            if (mesh->meshData.usingAlbedoTexture && mesh->meshData.textureData.data != NULL)
+            {
+                stbi_image_free(mesh->meshData.textureData.data);
             }
         }
     }

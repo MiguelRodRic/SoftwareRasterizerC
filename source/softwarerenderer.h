@@ -18,16 +18,11 @@ bool renderingSettingsMSAAx4 = false;
 
 Viewport GetThreadViewportRect(const Viewport* viewport, const uint32_t threadId, const uint32_t threadMask, const uint32_t threadShift)
 {
-	// Assuming grid size is always power of 2
 	uint32_t threadTileCoordX = threadId & threadMask;
-	// The formula to get the number of bits to shift would be log(NUM_THREADS_X), we're assuming that info
 	uint32_t threadTileCoordY = threadId >> threadShift;
 
-	uint32_t width = viewport->viewMaxX - viewport->viewMinX;
-	uint32_t height = viewport->viewMaxY - viewport->viewMinY;
-
-	uint32_t threadTileSizeX = width / NUM_THREADS_X;
-	uint32_t threadTileSizeY = height / NUM_THREADS_Y;
+	uint32_t threadTileSizeX = viewport->width / NUM_THREADS_X;
+	uint32_t threadTileSizeY = viewport->height / NUM_THREADS_Y;
 
 	Viewport threadViewport;
 	threadViewport.viewMinX = viewport->viewMinX + (threadTileCoordX * threadTileSizeX);
@@ -41,20 +36,20 @@ Viewport GetThreadViewportRect(const Viewport* viewport, const uint32_t threadId
 
 void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* command, const Viewport* threadRect)
 {
-	bool useIndexBuffer = (command->mesh.indices != NULL);
-	uint32_t vertexCount = useIndexBuffer ? command->mesh.counts.indexCount : command->mesh.counts.vertexCount;
+	bool useIndexBuffer = (command->mesh.vertexAttributes.vertexIndices != NULL);
+	uint32_t vertexCount = useIndexBuffer ? command->mesh.indexCount : command->mesh.vertexCount;
 
 	for (uint32_t vertexIndex = 0; vertexIndex < vertexCount;)
 	{
-		uint32_t vertex0 = vertexIndex;
-		uint32_t vertex1 = vertexIndex + 1;
-		uint32_t vertex2 = vertexIndex + 2;
+		VertexIndex vertex0 = { vertexIndex, vertexIndex, vertexIndex };
+		VertexIndex vertex1 = { vertexIndex + 1, vertexIndex + 1, vertexIndex + 1 };
+		VertexIndex vertex2 = { vertexIndex + 2, vertexIndex + 2, vertexIndex + 2 };
 
 		if (useIndexBuffer)
 		{
-			vertex0 = command->mesh.indices[vertexIndex];
-			vertex1 = command->mesh.indices[vertexIndex + 1];
-			vertex2 = command->mesh.indices[vertexIndex + 2];
+			vertex0 = command->mesh.vertexAttributes.vertexIndices[vertexIndex];
+			vertex1 = command->mesh.vertexAttributes.vertexIndices[vertexIndex + 1];
+			vertex2 = command->mesh.vertexAttributes.vertexIndices[vertexIndex + 2];
 		}
 
 		vertexIndex += 3;
@@ -63,14 +58,27 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 		VertexAttributes clippedVertices[12];
 
 		MeshVertexAttributes vertexAttributes = command->mesh.vertexAttributes;
-		clippedVertices[0].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex0]));
-		clippedVertices[0].vertexColor = vertexAttributes.vertexColors[vertex0];
+		clippedVertices[0].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex0.positionIndex]));
+		clippedVertices[0].vertexNormal = Float3Abs(vertexAttributes.vertexNormals[vertex0.normalIndex]);
 
-		clippedVertices[1].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex1]));
-		clippedVertices[1].vertexColor = vertexAttributes.vertexColors[vertex1];
+		clippedVertices[1].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex1.positionIndex]));
+		clippedVertices[1].vertexNormal = Float3Abs(vertexAttributes.vertexNormals[vertex1.normalIndex]);
 
-		clippedVertices[2].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex2]));
-		clippedVertices[2].vertexColor = vertexAttributes.vertexColors[vertex2];
+		clippedVertices[2].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex2.positionIndex]));
+		clippedVertices[2].vertexNormal = Float3Abs(vertexAttributes.vertexNormals[vertex2.normalIndex]);
+
+		if (command->mesh.usingAlbedoTexture)
+		{
+			clippedVertices[0].vertexUVs = vertexAttributes.vertexUVs[vertex0.uvIndex];
+			clippedVertices[1].vertexUVs = vertexAttributes.vertexUVs[vertex1.uvIndex];
+			clippedVertices[2].vertexUVs = vertexAttributes.vertexUVs[vertex2.uvIndex];
+		}
+		else
+		{
+			clippedVertices[0].vertexUVs = (float2) { 0 };
+			clippedVertices[1].vertexUVs = (float2) { 0 };
+			clippedVertices[2].vertexUVs = (float2) { 0 };
+		}
 
 		uint32_t clippedVerticesCount = CalculateClippedVertices(&clippedVertices[0]);
 
@@ -91,10 +99,6 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 			printf("Vertex 2 Position: %f, %f, %f, %f \n", vertex2Position.x, vertex2Position.y, vertex2Position.z, vertex2Position.w);
 #endif // DEBUG_LOGS
 
-			float3 vertex0Color = clippedVertices[clippedVertexIndex].vertexColor;
-			float3 vertex1Color = clippedVertices[clippedVertexIndex + 1].vertexColor;
-			float3 vertex2Color = clippedVertices[clippedVertexIndex + 2].vertexColor;
-
 			vertex0Position = PerspectiveDivide(vertex0Position);
 			vertex1Position = PerspectiveDivide(vertex1Position);
 			vertex2Position = PerspectiveDivide(vertex2Position);
@@ -108,6 +112,14 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 			printf("Vertex 1 Position NDC: %f, %f, %f, %f \n", vertex1Position.x, vertex1Position.y, vertex1Position.z, vertex1Position.w);
 			printf("Vertex 2 Position NDC: %f, %f, %f, %f \n", vertex2Position.x, vertex2Position.y, vertex2Position.z, vertex2Position.w);
 #endif // DEBUG_LOGS
+
+			float3 vertex0Color = clippedVertices[clippedVertexIndex].vertexNormal;
+			float3 vertex1Color = clippedVertices[clippedVertexIndex + 1].vertexNormal;
+			float3 vertex2Color = clippedVertices[clippedVertexIndex + 2].vertexNormal;
+
+			float2 vertex0UV = clippedVertices[clippedVertexIndex].vertexUVs;
+			float2 vertex1UV = clippedVertices[clippedVertexIndex + 1].vertexUVs;
+			float2 vertex2UV = clippedVertices[clippedVertexIndex + 2].vertexUVs;
 
 			float4 edge01 = Float4Substract(vertex1Position, vertex0Position);
 			float4 edge02 = Float4Substract(vertex2Position, vertex0Position);
@@ -130,6 +142,11 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 				float3 colorSwap = vertex1Color;
 				vertex1Color = vertex2Color;
 				vertex2Color = colorSwap;
+
+				float2 uvSwap = vertex1UV;
+				vertex1UV = vertex2UV;
+				vertex2UV = uvSwap;
+
 				determinant012 = -determinant012;
 
 				edge01 = Float4Substract(vertex1Position, vertex0Position);
@@ -193,8 +210,17 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 										*frameBufferDepth = subPixelDepth;
 									}
 
-									float3 interpolatedColor = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Color, vertex1Color, vertex2Color);
-									*GetMSAASampleColorAt(frameBuffer, x, y, sampleIndex) = interpolatedColor;
+									float3 pixelColor = (float3){ 0 };
+									if (!command->mesh.usingAlbedoTexture)
+									{
+										pixelColor = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Color, vertex1Color, vertex2Color);
+									}
+									else
+									{
+										float2 interpolatedUV = Float2GetTriangleInterpolatedValues(barycentricCoefficients, vertex0UV, vertex1UV, vertex2UV);
+										pixelColor = SampleTextureAtUVCoord(&command->mesh.textureData, interpolatedUV);
+									}
+									*GetMSAASampleColorAt(frameBuffer, x, y, sampleIndex) = pixelColor;
 									anySampleInsideTriangle = true;
 								}
 							}
@@ -241,9 +267,18 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 									*frameBufferDepth = pixelDepth;
 								}
 
-								float3 interpolatedColor = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Color, vertex1Color, vertex2Color);
+								float3 pixelColor = (float3){ 0 };
+								if (!command->mesh.usingAlbedoTexture)
+								{
+									pixelColor = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Color, vertex1Color, vertex2Color);
+								}
+								else
+								{
+									float2 interpolatedUV = Float2GetTriangleInterpolatedValues(barycentricCoefficients, vertex0UV, vertex1UV, vertex2UV);
+									pixelColor = SampleTextureAtUVCoord(&command->mesh.textureData, interpolatedUV); 
+								}
 
-								float4 rgbaColor = AsPoint(interpolatedColor);
+								float4 rgbaColor = AsPoint(pixelColor);
 								*GetImageColorAt(frameBuffer, x, y) = Float4ToColorFast(rgbaColor);
 							}
 						}
@@ -264,6 +299,7 @@ void DispatchDrawCommand(FrameBuffer* frameBuffer, const Viewport* viewport, con
 	if (renderingSettingsMultithreading)
 	{
 #if 1
+		// Always assuming power of 2 thread grids
 		uint32_t threadMask = NUM_THREADS_X - 1;
 		uint32_t threadShift = (uint32_t)log2f(NUM_THREADS_X);
 		#pragma omp parallel num_threads(NUM_THREADS)

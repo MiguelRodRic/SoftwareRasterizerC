@@ -9,3 +9,5 @@
 !source/**
 !assets/
 !assets/**
+!include/
+!include/**

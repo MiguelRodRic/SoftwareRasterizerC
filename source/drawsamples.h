@@ -1,7 +1,7 @@
 #pragma once
 
 #include "samplemeshes.h"
-#include "simpleobjreader.h"
+#include "assethelpers.h"
 #include "uxhelpers.h"
 
 float4x4 GetInputTransformMatrix(InputState* inputState)
@@ -154,14 +154,21 @@ void DrawMeshFromFile(enum FileMeshSamples meshSample, FrameBuffer* frameBuffer,
     {
         fileMesh->meshData.transform = GetIdentity4x4();
         fileMesh->meshData.baseColor = (float4){ 1.0f, 0.0f, 0.0, 1.0f };
-        fileMesh->meshData.vertexAttributes.vertexColors = NULL;
+        fileMesh->meshData.vertexAttributes.vertexNormals = NULL;
         fileMesh->meshData.vertexAttributes.vertexPositions = NULL;
-        fileMesh->meshData.counts.vertexCount = 0;
-        fileMesh->meshData.indices = NULL;
+        fileMesh->meshData.vertexAttributes.vertexIndices = NULL;
+        fileMesh->meshData.usingAlbedoTexture = false;
 
-        const char* filename = meshFileNames[meshSample];
+        fileMesh->meshData.vertexCount = 0;
 
-        LoadMeshFromObjFile(filename, fileMesh);
+        const char* meshFilename = meshFileNames[meshSample];
+
+        LoadMeshFromObjFile(meshFilename, fileMesh);
+
+        const char* textureFileName = "assets/concrete.jpg";
+
+        LoadTextureData(textureFileName, &fileMesh->meshData.textureData, 3);
+        fileMesh->meshData.usingAlbedoTexture = true;
 
         fileMesh->loaded = true;
     }

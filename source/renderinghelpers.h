@@ -116,6 +116,15 @@ float3 Float3GetTriangleInterpolatedValues(float3 barycentricCoefficients, float
 	};
 }
 
+float2 Float2GetTriangleInterpolatedValues(float3 barycentricCoefficients, float2 vertex0Value, float2 vertex1Value, float2 vertex2Value)
+{
+	return (float2)
+	{
+		(vertex0Value.x * barycentricCoefficients.x) + (vertex1Value.x * barycentricCoefficients.y) + (vertex2Value.x * barycentricCoefficients.z),
+			(vertex0Value.y * barycentricCoefficients.x) + (vertex1Value.y * barycentricCoefficients.y) + (vertex2Value.y * barycentricCoefficients.z)
+	};
+}
+
 uintColor* GetImageColorAt(FrameBuffer* image, const uint32_t x, const uint32_t y)
 {
 	const uint32_t index = (image->imageWidth * y) + x;
@@ -375,12 +384,12 @@ VertexAttributes GenerateVertexAtClipIntersection(VertexAttributes* vertex0, Ver
 
 	float4 vertex0Position = Float4MulF(vertex0->vertexPosition, oneMinusT);
 	float4 vertex1Position = Float4MulF(vertex1->vertexPosition, t);
-	float3 vertex0Color = Float3MulF(vertex0->vertexColor, oneMinusT);
-	float3 vertex1Color = Float3MulF(vertex1->vertexColor, t);
+	float3 vertex0Color = Float3MulF(vertex0->vertexNormal, oneMinusT);
+	float3 vertex1Color = Float3MulF(vertex1->vertexNormal, t);
 
 	VertexAttributes newVertex;
 	newVertex.vertexPosition = Float4Add(vertex0Position, vertex1Position);
-	newVertex.vertexColor = Float3Add(vertex0Color, vertex1Color);
+	newVertex.vertexNormal = Float3Add(vertex0Color, vertex1Color);
 
 	return newVertex;
 }
@@ -567,4 +576,19 @@ void UpdateEdgeCacheYStep(EdgeFunctions* edgeFunctionsData)
 		edgeFunctionsData->det20PCornerMSAA[msaaSampleIndex] += edgeFunctionsData->det20PStepY;
 	}
 #endif
+}
+
+float3 SampleTextureAtUVCoord(const TextureData* texture, float2 UV)
+{
+	uint32_t texelCoordx = clamp((uint32_t)floorf(UV.x * texture->width), 0, texture->width - 1);
+	uint32_t texelCoordy = clamp((uint32_t)floorf(UV.y * texture->height), 0, texture->height - 1);
+	
+	uint8_t* texelColorPtr = &texture->data[(texelCoordy * texture->width + texelCoordx) * texture->bpp];
+
+	uint8_t r = texelColorPtr[0];
+	uint8_t g = texelColorPtr[1];
+	uint8_t b = texelColorPtr[2];
+
+	float3 textureColor = { (float)r / 255.0f, (float)g / 255.0f, (float)b / 255.0f };
+	return textureColor;
 }

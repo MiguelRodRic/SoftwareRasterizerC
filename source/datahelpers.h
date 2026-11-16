@@ -80,9 +80,14 @@ int32_t minI32(const int32_t value1, const int32_t value2)
 	return (value1 < value2) ? value1 : value2;
 }
 
-float clamp(const float value, const float minValue, const float maxValue)
+float clampf(const float value, const float minValue, const float maxValue)
 {
 	return minF(maxF(value, minValue), maxValue);
+}
+
+uint32_t clamp(const uint32_t value, const uint32_t minValue, const uint32_t maxValue)
+{
+	return minU32(maxU32(value, minValue), maxValue);
 }
 
 inline float3 Float3Add(const float3 v1, const float3 v2)
@@ -348,10 +353,10 @@ float4x4 PerspectiveProjection(const float near, const float far, const float fo
 uintColor Float4ToColor(const float4* channels)
 {
 	uintColor outColor;
-	outColor.r = (uint8_t)clamp(channels->x * 255.0f, 0.0f, 255.0f);
-	outColor.g = (uint8_t)clamp(channels->y * 255.0f, 0.0f, 255.0f);
-	outColor.b = (uint8_t)clamp(channels->z * 255.0f, 0.0f, 255.0f);
-	outColor.a = (uint8_t)clamp(channels->w * 255.0f, 0.0f, 255.0f);
+	outColor.r = (uint8_t)clampf(channels->x * 255.0f, 0.0f, 255.0f);
+	outColor.g = (uint8_t)clampf(channels->y * 255.0f, 0.0f, 255.0f);
+	outColor.b = (uint8_t)clampf(channels->z * 255.0f, 0.0f, 255.0f);
+	outColor.a = (uint8_t)clampf(channels->w * 255.0f, 0.0f, 255.0f);
 
 	return outColor;
 }
@@ -360,10 +365,10 @@ float4 ColorToFloat4(const uintColor* color)
 {
 	float whiteRcp = 1.0f / 255.0f;
 	float4 colorValues;
-	colorValues.x = (uint8_t)clamp(color->r / 255.0f, 0.0f, 1.0f);
-	colorValues.y = (uint8_t)clamp(color->g / 255.0f, 0.0f, 1.0f);
-	colorValues.z = (uint8_t)clamp(color->b / 255.0f, 0.0f, 1.0f);
-	colorValues.w = (uint8_t)clamp(color->a / 255.0f, 0.0f, 1.0f);
+	colorValues.x = (uint8_t)clampf(color->r / 255.0f, 0.0f, 1.0f);
+	colorValues.y = (uint8_t)clampf(color->g / 255.0f, 0.0f, 1.0f);
+	colorValues.z = (uint8_t)clampf(color->b / 255.0f, 0.0f, 1.0f);
+	colorValues.w = (uint8_t)clampf(color->a / 255.0f, 0.0f, 1.0f);
 
 	return colorValues;
 }
@@ -372,9 +377,9 @@ float4 ColorToFloat4(const uintColor* color)
 float3 ColorToFloat3(const uintColor color)
 {
 	float3 colorValues;
-	colorValues.x = (uint8_t)clamp(color.r / 255.0f, 0.0f, 1.0f);
-	colorValues.y = (uint8_t)clamp(color.g / 255.0f, 0.0f, 1.0f);
-	colorValues.z = (uint8_t)clamp(color.b / 255.0f, 0.0f, 1.0f);
+	colorValues.x = (uint8_t)clampf(color.r / 255.0f, 0.0f, 1.0f);
+	colorValues.y = (uint8_t)clampf(color.g / 255.0f, 0.0f, 1.0f);
+	colorValues.z = (uint8_t)clampf(color.b / 255.0f, 0.0f, 1.0f);
 
 	return colorValues;
 }
