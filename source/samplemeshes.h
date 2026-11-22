@@ -13,6 +13,14 @@ const char* meshFileNames[] =
     "assets/sting-sword.obj",
 };
 
+const char* meshAlbedoFileNames[] =
+{
+    "assets/green_metal.jpg",
+    "assets/concrete.jpg",
+    "assets/concrete.jpg",
+    "assets/concrete.jpg",
+};
+
 enum FileMeshSamples
 {
     UtahTeapot,

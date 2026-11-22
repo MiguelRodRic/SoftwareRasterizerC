@@ -165,7 +165,7 @@ void DrawMeshFromFile(enum FileMeshSamples meshSample, FrameBuffer* frameBuffer,
 
         LoadMeshFromObjFile(meshFilename, fileMesh);
 
-        const char* textureFileName = "assets/concrete.jpg";
+        const char* textureFileName = meshAlbedoFileNames[meshSample];
 
         LoadTextureData(textureFileName, &fileMesh->meshData.textureData, 3);
         fileMesh->meshData.usingAlbedoTexture = true;

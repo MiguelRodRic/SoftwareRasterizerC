@@ -11,6 +11,8 @@
 #define NUM_THREADS (NUM_THREADS_X * NUM_THREADS_Y)
 #define TILE_SIZE 128
 
+#define SIMD_MSAA_RASTERIZATION 0
+
 #define DEBUG_LOGS 0
 
 bool renderingSettingsMultithreading = false;
@@ -187,6 +189,100 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 					for (int x = triangleAABB.minX, XCoord = 0; x <= triangleAABB.maxX; ++x, ++XCoord)
 					{
 						bool anySampleInsideTriangle = false;
+						
+						// WIP, much faster with optimizations disabled but it still can't beat compiler optimizations
+#if SIMD_SUPPORT && SIMD_MSAA_RASTERIZATION
+						simdVec detSubpixelStepX = _mm_loadu_ps((float*)&detStepX);
+
+						simdVec det01PSamples = _mm_add_ps(_mm_load_ps(&edgeFunctions.det01PCornerMSAA[0]), _mm_shuffle_ps(detSubpixelStepX, detSubpixelStepX, _MM_SHUFFLE(0, 0, 0, 0)));
+						simdVec det12PSamples = _mm_add_ps(_mm_load_ps(&edgeFunctions.det12PCornerMSAA[0]), _mm_shuffle_ps(detSubpixelStepX, detSubpixelStepX, _MM_SHUFFLE(1, 1, 1, 1)));
+						simdVec det20PSamples = _mm_add_ps(_mm_load_ps(&edgeFunctions.det20PCornerMSAA[0]), _mm_shuffle_ps(detSubpixelStepX, detSubpixelStepX, _MM_SHUFFLE(2, 2, 2, 2)));
+
+						simdVec zeros = _mm_setzero_ps();
+						simdVecInt det01PMask = _mm_castps_si128(_mm_cmpge_ps(det01PSamples, zeros));
+						simdVecInt det12PMask = _mm_castps_si128(_mm_cmpge_ps(det12PSamples, zeros));
+						simdVecInt det20PMask = _mm_castps_si128(_mm_cmpge_ps(det20PSamples, zeros));
+
+						simdVecInt insideTriangleMask =  _mm_and_epi32(_mm_and_epi32(det01PMask, det12PMask), det20PMask);
+
+						if (!_mm_test_all_zeros(insideTriangleMask, insideTriangleMask))
+						{
+							simdVec barycentricCoefficientsX, barycentricCoefficientsY, barycentricCoefficientsZ;
+
+							SIMDGetBarycentricCoefficients(det01PSamples, det12PSamples, det20PSamples, verticesW, &barycentricCoefficientsX, &barycentricCoefficientsY, &barycentricCoefficientsZ);
+
+							simdVec verticesZ = _mm_set_ps(0.5f, vertex2Position.z, vertex1Position.z, vertex0Position.z);
+
+							simdVec samplesZ = _mm_mul_ps(barycentricCoefficientsX, _mm_shuffle_ps(verticesZ, verticesZ, _MM_SHUFFLE(0, 0, 0, 0)));
+							samplesZ = _mm_fmadd_ps(barycentricCoefficientsY, _mm_shuffle_ps(verticesZ, verticesZ, _MM_SHUFFLE(1, 1, 1, 1)), samplesZ);
+							samplesZ = _mm_fmadd_ps(barycentricCoefficientsZ, _mm_shuffle_ps(verticesZ, verticesZ, _MM_SHUFFLE(2, 2, 2, 2)), samplesZ);
+
+							simdVec halves = _mm_shuffle_ps(verticesZ, verticesZ, _MM_SHUFFLE(3, 3, 3, 3));
+							int maxSignedInt = (int)UINT32_MAX ^ 0x80000000u;
+							simdVecInt depthSamples = _mm_cvttps_epi32(_mm_mul_ps(_mm_fmadd_ps(samplesZ, halves, halves), _mm_set1_ps((float)maxSignedInt)));
+
+							uint32_t frameBufferCoords = (frameBuffer->imageWidth * y * MSAA4_SAMPLE_COUNT) + x * MSAA4_SAMPLE_COUNT;
+							uint32_t* frameBufferDepth = &frameBuffer->msaaSampleDepths[frameBufferCoords];
+							simdVecInt frameBufferDepthSamples = _mm_load_si128((const __m128i*)frameBufferDepth);
+
+							simdVecInt depthTestMask = SIMDDepthTestPassed(depthSamples, frameBufferDepthSamples, command->depthSettings.depthMode);
+
+							// Write the pixels that are inside the triangle and have passed the depth test
+							simdVecInt combinedMask = _mm_and_epi32(insideTriangleMask, depthTestMask);
+
+							if (!_mm_test_all_zeros(combinedMask, combinedMask))
+							{
+								if (command->depthSettings.writesDepth)
+								{
+									simdVecInt resolvedDepths = _mm_blendv_epi8(frameBufferDepthSamples, depthSamples, combinedMask);
+									_mm_storeu_si128((__m128i*)frameBufferDepth, resolvedDepths);
+								}
+
+								simdVec interpolatedColorR, interpolatedColorG, interpolatedColorB;
+
+								if (!command->mesh.usingAlbedoTexture)
+								{
+									SIMDFloat3GetTriangleInterpolatedValues(barycentricCoefficientsX, barycentricCoefficientsY, barycentricCoefficientsZ, vertex0Color, vertex1Color, vertex2Color,
+										&interpolatedColorR, &interpolatedColorG, &interpolatedColorB);
+								}
+								else
+								{
+									simdVec interpolatedU, interpolatedV;
+									SIMDFloat2GetTriangleInterpolatedValues(barycentricCoefficientsX, barycentricCoefficientsY, barycentricCoefficientsZ, vertex0UV, vertex1UV, vertex2UV,
+										&interpolatedU, &interpolatedV);
+
+									SIMDSampleTextureAtUVCoords(&command->mesh.textureData, interpolatedU, interpolatedV, &interpolatedColorR, &interpolatedColorG, &interpolatedColorB);
+								}
+
+								// TODO -> make a SIMD version of the writes as well to avoid these extractions
+								uint32_t combinedMaskExtracted[4];
+								_mm_storeu_epi32(&combinedMaskExtracted, combinedMask);
+
+								float4 extractedR, extractedG, extractedB;
+								_mm_storeu_ps((float*)&extractedR, interpolatedColorR);
+								_mm_storeu_ps((float*)&extractedG, interpolatedColorG);
+								_mm_storeu_ps((float*)&extractedB, interpolatedColorB);
+
+								float3 sampleColors[4] =
+								{
+									{extractedR.x, extractedG.x, extractedB.x},
+									{extractedR.y, extractedG.y, extractedB.y},
+									{extractedR.z, extractedG.z, extractedB.z},
+									{extractedR.w, extractedG.w, extractedB.w},
+								};
+
+								for (uint32_t sampleIndex = 0; sampleIndex < MSAA4_SAMPLE_COUNT; ++sampleIndex)
+								{
+									if (combinedMaskExtracted[sampleIndex] > 0)
+									{
+										*GetMSAASampleColorAt(frameBuffer, x, y, sampleIndex) = sampleColors[sampleIndex];
+									}
+								}
+								
+								anySampleInsideTriangle = true;
+							}
+						}
+#else
 						for (uint32_t sampleIndex = 0; sampleIndex < MSAA4_SAMPLE_COUNT; ++sampleIndex)
 						{
 							float determinant01P = edgeFunctions.det01PCornerMSAA[sampleIndex] + (detStepX.x);
@@ -225,7 +321,7 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 								}
 							}
 						}
-
+#endif
 						if (anySampleInsideTriangle)
 						{
 							// Hack, if any sample was inside triangle, we use the depth buffer as a mask, use the mask when resolving MSAA samples

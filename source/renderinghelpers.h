@@ -121,9 +121,64 @@ float2 Float2GetTriangleInterpolatedValues(float3 barycentricCoefficients, float
 	return (float2)
 	{
 		(vertex0Value.x * barycentricCoefficients.x) + (vertex1Value.x * barycentricCoefficients.y) + (vertex2Value.x * barycentricCoefficients.z),
-			(vertex0Value.y * barycentricCoefficients.x) + (vertex1Value.y * barycentricCoefficients.y) + (vertex2Value.y * barycentricCoefficients.z)
+		(vertex0Value.y * barycentricCoefficients.x) + (vertex1Value.y * barycentricCoefficients.y) + (vertex2Value.y * barycentricCoefficients.z)
 	};
 }
+
+#if SIMD_SUPPORT
+void SIMDGetBarycentricCoefficients(simdVec determinant01P, simdVec determinant12P, simdVec determinant20P,
+	float3 verticesPositionW, simdVec* outCoefficientsX, simdVec* outCoefficientsY, simdVec* outCoefficientsZ)
+{
+	simdVec vPosWVec = _mm_loadu_ps((float*)&verticesPositionW);
+	simdVec coefficientsX = _mm_mul_ps(determinant12P, _mm_shuffle_ps(vPosWVec, vPosWVec, _MM_SHUFFLE(0, 0, 0, 0)));
+	simdVec coefficientsY = _mm_mul_ps(determinant20P, _mm_shuffle_ps(vPosWVec, vPosWVec, _MM_SHUFFLE(1, 1, 1, 1)));
+	simdVec coefficientsZ = _mm_mul_ps(determinant01P, _mm_shuffle_ps(vPosWVec, vPosWVec, _MM_SHUFFLE(2, 2, 2, 2)));
+
+	simdVec coefficientsSum = _mm_add_ps(_mm_add_ps(coefficientsX, coefficientsY), coefficientsZ);
+	simdVec coefficientsSumRcp = _mm_rcp_ps(coefficientsSum);
+
+	*outCoefficientsX = _mm_mul_ps(coefficientsX, coefficientsSumRcp);
+	*outCoefficientsY = _mm_mul_ps(coefficientsY, coefficientsSumRcp);
+	*outCoefficientsZ = _mm_mul_ps(coefficientsZ, coefficientsSumRcp);
+}
+
+void SIMDFloat3GetTriangleInterpolatedValues(simdVec barycentricCoefficientsX, simdVec barycentricCoefficientsY, simdVec barycentricCoefficientsZ,
+	float3 vertex0Value, float3 vertex1Value, float3 vertex2Value, simdVec* outInterpolatedValuesX, simdVec* outInterpolatedValuesY, simdVec* outInterpolatedValuesZ)
+{
+	simdVec vertex0Vec = _mm_loadu_ps((float*)&vertex0Value);
+	simdVec vertex1Vec = _mm_loadu_ps((float*)&vertex1Value);
+	simdVec vertex2Vec = _mm_loadu_ps((float*)&vertex2Value);
+
+	simdVec interpValuesX = _mm_mul_ps(barycentricCoefficientsX, _mm_shuffle_ps(vertex0Vec, vertex0Vec, _MM_SHUFFLE(0, 0, 0, 0)));
+	interpValuesX = _mm_fmadd_ps(barycentricCoefficientsY, _mm_shuffle_ps(vertex1Vec, vertex1Vec, _MM_SHUFFLE(0, 0, 0, 0)), interpValuesX);
+	*outInterpolatedValuesX = _mm_fmadd_ps(barycentricCoefficientsZ, _mm_shuffle_ps(vertex2Vec, vertex2Vec, _MM_SHUFFLE(0, 0, 0, 0)), interpValuesX);
+
+	simdVec interpValuesY = _mm_mul_ps(barycentricCoefficientsX, _mm_shuffle_ps(vertex0Vec, vertex0Vec, _MM_SHUFFLE(1, 1, 1, 1)));
+	interpValuesY = _mm_fmadd_ps(barycentricCoefficientsY, _mm_shuffle_ps(vertex1Vec, vertex1Vec, _MM_SHUFFLE(1, 1, 1, 1)), interpValuesY);
+	*outInterpolatedValuesY = _mm_fmadd_ps(barycentricCoefficientsZ, _mm_shuffle_ps(vertex2Vec, vertex2Vec, _MM_SHUFFLE(1, 1, 1, 1)), interpValuesY);
+
+	simdVec interpValuesZ = _mm_mul_ps(barycentricCoefficientsX, _mm_shuffle_ps(vertex0Vec, vertex0Vec, _MM_SHUFFLE(2, 2, 2, 2)));
+	interpValuesZ = _mm_fmadd_ps(barycentricCoefficientsY, _mm_shuffle_ps(vertex1Vec, vertex1Vec, _MM_SHUFFLE(2, 2, 2, 2)), interpValuesZ);
+	*outInterpolatedValuesZ = _mm_fmadd_ps(barycentricCoefficientsZ, _mm_shuffle_ps(vertex2Vec, vertex2Vec, _MM_SHUFFLE(2, 2, 2, 2)), interpValuesZ);
+
+}
+
+void SIMDFloat2GetTriangleInterpolatedValues(simdVec barycentricCoefficientsX, simdVec barycentricCoefficientsY, simdVec barycentricCoefficientsZ, 
+	float2 vertex0Value, float2 vertex1Value, float2 vertex2Value, simdVec* outInterpolatedValuesX, simdVec* outInterpolatedValuesY)
+{
+	simdVec vertex0Vec = _mm_loadu_ps((float*)&vertex0Value);
+	simdVec vertex1Vec = _mm_loadu_ps((float*)&vertex1Value);
+	simdVec vertex2Vec = _mm_loadu_ps((float*)&vertex2Value);
+
+	simdVec interpValuesX = _mm_mul_ps(barycentricCoefficientsX, _mm_shuffle_ps(vertex0Vec, vertex0Vec, _MM_SHUFFLE(0, 0, 0, 0)));
+	interpValuesX = _mm_fmadd_ps(barycentricCoefficientsY, _mm_shuffle_ps(vertex1Vec, vertex1Vec, _MM_SHUFFLE(0, 0, 0, 0)), interpValuesX);
+	*outInterpolatedValuesX = _mm_fmadd_ps(barycentricCoefficientsZ, _mm_shuffle_ps(vertex2Vec, vertex2Vec, _MM_SHUFFLE(0, 0, 0, 0)), interpValuesX);
+
+	simdVec interpValuesY = _mm_mul_ps(barycentricCoefficientsX, _mm_shuffle_ps(vertex0Vec, vertex0Vec, _MM_SHUFFLE(1, 1, 1, 1)));
+	interpValuesY = _mm_fmadd_ps(barycentricCoefficientsY, _mm_shuffle_ps(vertex1Vec, vertex1Vec, _MM_SHUFFLE(1, 1, 1, 1)), interpValuesY);
+	*outInterpolatedValuesY = _mm_fmadd_ps(barycentricCoefficientsZ, _mm_shuffle_ps(vertex2Vec, vertex2Vec, _MM_SHUFFLE(1, 1, 1, 1)), interpValuesY);
+}
+#endif
 
 uintColor* GetImageColorAt(FrameBuffer* image, const uint32_t x, const uint32_t y)
 {
@@ -163,8 +218,12 @@ void ResolveMSAASamples(FrameBuffer* image)
 				simdVec zero = _mm_set1_ps(0.0f);
 
 				simdVecInt msaaDepths = _mm_load_si128((simdVecInt*)&image->msaaSampleDepths[index]);
-				simdVecInt noDepth = _mm_set1_epi32(UINT32_MAX);
-				simdMask depthMask = _mm_cmp_epi32_mask(msaaDepths, noDepth, _MM_CMPINT_LT);
+
+				// We need uint -> int space conversions as the cmp instructions don't support uint
+				simdVecInt signBit = _mm_set1_epi32((int)0x80000000u);
+				simdVecInt msaaDepthsSigned = _mm_xor_si128(msaaDepths, signBit);
+				simdVecInt noDepth = _mm_xor_si128(_mm_set1_epi32(UINT32_MAX), signBit);
+				simdMask depthMask = _mm_cmp_epi32_mask(msaaDepthsSigned, noDepth, _MM_CMPINT_LT);
 
 				simdVec msaaSamplesR = _mm_setr_ps(image->msaaSampleColors[index].x, image->msaaSampleColors[index + 1].x, image->msaaSampleColors[index + 2].x, image->msaaSampleColors[index + 3].x);
 				simdVec msaaSamplesG = _mm_setr_ps(image->msaaSampleColors[index].y, image->msaaSampleColors[index + 1].y, image->msaaSampleColors[index + 2].y, image->msaaSampleColors[index + 3].y);
@@ -217,20 +276,24 @@ void ResolveMSAASamplesMultiThreaded(FrameBuffer* image, Viewport* threadViewpor
 				const uint32_t index = (image->imageWidth * y * MSAA4_SAMPLE_COUNT) + x * MSAA4_SAMPLE_COUNT;
 				float3 resolvedColor = (float3){ 0 };
 #if SIMD_SUPPORT
-				simdVec zero = _mm_set1_ps(0.0f);
+				simdVec zeros = _mm_setzero_ps();
 
 				simdVecInt msaaDepths = _mm_load_si128((simdVecInt*)&image->msaaSampleDepths[index]);
-				simdVecInt noDepth = _mm_set1_epi32(UINT32_MAX);
-				simdMask depthMask = _mm_cmp_epi32_mask(msaaDepths, noDepth, _MM_CMPINT_LT);
+
+				// We need uint -> int space conversions as the cmp instructions don't support uint
+				simdVecInt signBit = _mm_set1_epi32((int)0x80000000u);
+				simdVecInt msaaDepthsSigned = _mm_xor_si128(msaaDepths, signBit);
+				simdVecInt noDepth = _mm_xor_si128(_mm_set1_epi32(UINT32_MAX), signBit);
+				simdMask depthMask = _mm_cmp_epi32_mask(msaaDepthsSigned, noDepth, _MM_CMPINT_LT);
 
 				simdVec msaaSamplesR = _mm_setr_ps(image->msaaSampleColors[index].x, image->msaaSampleColors[index + 1].x, image->msaaSampleColors[index + 2].x, image->msaaSampleColors[index + 3].x);
 				simdVec msaaSamplesG = _mm_setr_ps(image->msaaSampleColors[index].y, image->msaaSampleColors[index + 1].y, image->msaaSampleColors[index + 2].y, image->msaaSampleColors[index + 3].y);
 				simdVec msaaSamplesB = _mm_setr_ps(image->msaaSampleColors[index].z, image->msaaSampleColors[index + 1].z, image->msaaSampleColors[index + 2].z, image->msaaSampleColors[index + 3].z);
 				simdVec background = _mm_set1_ps(1.0f);
 
-				simdVec resolvedColorR = _mm_mask_add_ps(background, depthMask, zero, msaaSamplesR);
-				simdVec resolvedColorG = _mm_mask_add_ps(background, depthMask, zero, msaaSamplesG);
-				simdVec resolvedColorB = _mm_mask_add_ps(background, depthMask, zero, msaaSamplesB);
+				simdVec resolvedColorR = _mm_mask_add_ps(background, depthMask, zeros, msaaSamplesR);
+				simdVec resolvedColorG = _mm_mask_add_ps(background, depthMask, zeros, msaaSamplesG);
+				simdVec resolvedColorB = _mm_mask_add_ps(background, depthMask, zeros, msaaSamplesB);
 
 				resolvedColorR = _mm_hadd_ps(resolvedColorR, resolvedColorR);
 				resolvedColorR = _mm_hadd_ps(resolvedColorR, resolvedColorR);
@@ -315,6 +378,37 @@ bool DepthTestPassed(uint32_t value, uint32_t bufferValue, enum DepthTestMode de
 			return true;
 	}
 }
+
+#if SIMD_SUPPORT
+simdVecInt SIMDDepthTestPassed(simdVecInt sampleDepths, simdVecInt frameBufferDepths, enum DepthTestMode depthMode)
+{
+	simdVecInt ones = _mm_set1_epi32(-1);
+	// We need uint -> int space conversions as the cmp instructions don't support uint
+	simdVecInt signBit = _mm_set1_epi32((int)0x80000000u);
+	simdVecInt sampleDepthsSigned = _mm_xor_si128(sampleDepths, signBit);
+	simdVecInt frameBufferDepthsSigned = _mm_xor_si128(frameBufferDepths, signBit);
+	switch (depthMode)
+	{
+	case Never:
+		return _mm_setzero_si128();
+	case Less:
+		return _mm_cmplt_epi32(sampleDepthsSigned, frameBufferDepthsSigned);
+	case LessEqual:
+		return _mm_andnot_si128(_mm_cmplt_epi32(sampleDepthsSigned, frameBufferDepthsSigned), ones);
+	case Greater:
+		return _mm_cmpgt_epi32(sampleDepthsSigned, frameBufferDepthsSigned);
+	case GreaterEqual:
+		return _mm_andnot_si128(_mm_cmplt_epi32(sampleDepthsSigned, frameBufferDepthsSigned), ones);
+	case Equal:
+		return _mm_cmpeq_epi32(sampleDepthsSigned, frameBufferDepthsSigned);
+	case NotEqual:
+		return _mm_andnot_si128(_mm_cmpeq_epi32(sampleDepthsSigned, frameBufferDepthsSigned), ones);
+	case Always:
+	default:
+		return ones;
+	}
+}
+#endif
 
 AABB GetTriangleAABB(const float4 vertex0, const float4 vertex1, const float4 vertex2)
 {
@@ -580,15 +674,60 @@ void UpdateEdgeCacheYStep(EdgeFunctions* edgeFunctionsData)
 
 float3 SampleTextureAtUVCoord(const TextureData* texture, float2 UV)
 {
-	uint32_t texelCoordx = clamp((uint32_t)floorf(UV.x * texture->width), 0, texture->width - 1);
-	uint32_t texelCoordy = clamp((uint32_t)floorf(UV.y * texture->height), 0, texture->height - 1);
+	uint32_t texCoordx = clamp((uint32_t)floorf(UV.x * texture->width), 0, texture->width - 1);
+	uint32_t texCoordy = clamp((uint32_t)floorf(UV.y * texture->height), 0, texture->height - 1);
 	
-	uint8_t* texelColorPtr = &texture->data[(texelCoordy * texture->width + texelCoordx) * texture->bpp];
+	uint8_t* texColorPtr = &texture->data[(texCoordy * texture->width + texCoordx) * texture->bpp];
 
-	uint8_t r = texelColorPtr[0];
-	uint8_t g = texelColorPtr[1];
-	uint8_t b = texelColorPtr[2];
+	uint8_t r = texColorPtr[0];
+	uint8_t g = texColorPtr[1];
+	uint8_t b = texColorPtr[2];
 
-	float3 textureColor = { (float)r / 255.0f, (float)g / 255.0f, (float)b / 255.0f };
-	return textureColor;
+	return (float3) { (float)r / 255.0f, (float)g / 255.0f, (float)b / 255.0f };
 }
+
+#if SIMD_SUPPORT
+void SIMDSampleTextureAtUVCoords(const TextureData* texture, simdVec Us, simdVec Vs, simdVec* outInterpolatedValuesR, simdVec* outInterpolatedValuesG, simdVec* outInterpolatedValuesB)
+{
+	simdVec textureWidthF = _mm_set1_ps((float)texture->width);
+	simdVec textureHeightF = _mm_set1_ps((float)texture->height);
+
+	simdVecInt texCoordsX = _mm_cvtps_epi32(_mm_floor_ps(_mm_mul_ps(Us, textureWidthF)));
+	simdVecInt texCoordsY = _mm_cvtps_epi32(_mm_floor_ps(_mm_mul_ps(Vs, textureHeightF)));
+
+	simdVecInt zeros = _mm_setzero_si128();
+	texCoordsX = SIMDclamp(texCoordsX, zeros, _mm_set1_epi32((int)texture->width - 1));
+	texCoordsY = SIMDclamp(texCoordsY, zeros, _mm_set1_epi32((int)texture->height - 1));
+
+	simdVecInt textureWidth = _mm_set1_epi32((int)texture->width);
+	simdVecInt bpp = _mm_set1_epi32((int)texture->bpp);
+
+	simdVecInt linearCoords = _mm_mullo_epi32(_mm_add_epi32(_mm_mullo_epi32(texCoordsY, textureWidth), texCoordsX), bpp);
+
+	int coord0 = _mm_extract_epi32(linearCoords, 0);
+	int coord1 = _mm_extract_epi32(linearCoords, 1);
+	int coord2 = _mm_extract_epi32(linearCoords, 2);
+	int coord3 = _mm_extract_epi32(linearCoords, 3);
+
+	uint32_t texSample0, texSample1, texSample2, texSample3;
+	memcpy(&texSample0, &texture->data[coord0], sizeof(uint32_t));
+	memcpy(&texSample1, &texture->data[coord1], sizeof(uint32_t));
+	memcpy(&texSample2, &texture->data[coord2], sizeof(uint32_t));
+	memcpy(&texSample3, &texture->data[coord3], sizeof(uint32_t));
+
+	simdVecInt packedValues = _mm_set_epi32(texSample0, texSample1, texSample2, texSample3);
+
+	simdVecInt rMask = _mm_set1_epi32(0x000000FF);
+	simdVecInt gMask = _mm_set1_epi32(0x0000FF00);
+	simdVecInt bMask = _mm_set1_epi32(0x00FF0000);
+	simdVecInt rValues = _mm_and_epi32(packedValues, rMask);
+	simdVecInt gValues = _mm_srli_epi32(_mm_and_epi32(packedValues, gMask), 8);
+	simdVecInt bValues = _mm_srli_epi32(_mm_and_epi32(packedValues, bMask), 16);
+
+	simdVec rcpRGB = _mm_rcp_ps(_mm_set1_ps(255.0f));
+
+	*outInterpolatedValuesR = _mm_mul_ps(_mm_cvtepi32_ps(rValues), rcpRGB);
+	*outInterpolatedValuesG = _mm_mul_ps(_mm_cvtepi32_ps(gValues), rcpRGB);
+	*outInterpolatedValuesB = _mm_mul_ps(_mm_cvtepi32_ps(bValues), rcpRGB);
+}
+#endif

@@ -12,11 +12,12 @@
 #define INITIAL_WINDOW_WIDTH 1920
 #define INITIAL_WINDOW_HEIGHT 1080
 
-void DisplayTimeAndOptions(const float deltaTime, SDL_Renderer** rendererPtr)
+void DisplayTimeAndOptions(const float deltaTime, SDL_Renderer** rendererPtr, SDL_Surface* frameBuffer)
 {
     SDL_SetRenderDrawColor(*rendererPtr, 60, 60, 60, 255);
     SDL_SetRenderScale(*rendererPtr, 2.0f, 2.0f);
-    SDL_RenderDebugTextFormat(*rendererPtr, 20, 20, "Frame time: %.0fms (%d FPS)", deltaTime, (int)(1000.0f / deltaTime));
+    SDL_RenderDebugTextFormat(*rendererPtr, 20, 10, "Frame time: %.0fms (%d FPS)", deltaTime, (int)(1000.0f / deltaTime));
+    SDL_RenderDebugTextFormat(*rendererPtr, 20, 20, "Resolution: %d x %d", frameBuffer->w, frameBuffer->h);
     SDL_SetRenderScale(*rendererPtr, 1.5f, 1.5f);
     SDL_RenderDebugTextFormat(*rendererPtr, 28, 45, renderingSettingsMSAAx4 ? "\"M\" to disable MSAAx4" : "\"M\" to enable MSAAx4");
     SDL_RenderDebugTextFormat(*rendererPtr, 28, 60, renderingSettingsMultithreading ? "\"T\" to disable multihreading" : "\"T\" to enable multihreading");
@@ -253,7 +254,7 @@ int MainLoop(SDL_Window* window, SDL_Renderer* renderer, InputState* inputState)
         SDL_UpdateTexture(frameBufferUpload, NULL, frameBuffer->pixels, frameBuffer->pitch);
 
         SDL_RenderTexture(renderer, frameBufferUpload, NULL, NULL);
-        DisplayTimeAndOptions(deltaTime, &renderer);
+        DisplayTimeAndOptions(deltaTime, &renderer, frameBuffer);
 
         SDL_RenderPresent(renderer);
     }
