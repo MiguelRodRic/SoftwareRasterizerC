@@ -15,6 +15,10 @@
 
 bool renderingSettingsMultithreading = false;
 bool renderingSettingsMSAAx4 = false;
+bool renderingSettingsTexturing = true;
+bool renderingSettingsLighting = false;
+
+float3 directionalLightDirection = {{0.0f, 1.0f, 0.0f}};
 
 Viewport GetThreadViewportRect(const Viewport* viewport, const uint32_t threadId, const uint32_t threadMask, const uint32_t threadShift)
 {
@@ -59,13 +63,13 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 
 		MeshVertexAttributes vertexAttributes = command->mesh.vertexAttributes;
 		clippedVertices[0].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex0.positionIndex]));
-		clippedVertices[0].vertexNormal = Float3Abs(vertexAttributes.vertexNormals[vertex0.normalIndex]);
+		clippedVertices[0].vertexNormal = vertexAttributes.vertexNormals[vertex0.normalIndex];
 
 		clippedVertices[1].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex1.positionIndex]));
-		clippedVertices[1].vertexNormal = Float3Abs(vertexAttributes.vertexNormals[vertex1.normalIndex]);
+		clippedVertices[1].vertexNormal = vertexAttributes.vertexNormals[vertex1.normalIndex];
 
 		clippedVertices[2].vertexPosition = MatrixVectorMul(&command->mesh.transform, AsPoint(vertexAttributes.vertexPositions[vertex2.positionIndex]));
-		clippedVertices[2].vertexNormal = Float3Abs(vertexAttributes.vertexNormals[vertex2.normalIndex]);
+		clippedVertices[2].vertexNormal = vertexAttributes.vertexNormals[vertex2.normalIndex];
 
 		if (command->mesh.usingAlbedoTexture)
 		{
@@ -113,9 +117,9 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 			printf("Vertex 2 Position NDC: %f, %f, %f, %f \n", vertex2Position.x, vertex2Position.y, vertex2Position.z, vertex2Position.w);
 #endif // DEBUG_LOGS
 
-			float3 vertex0Color = clippedVertices[clippedVertexIndex].vertexNormal;
-			float3 vertex1Color = clippedVertices[clippedVertexIndex + 1].vertexNormal;
-			float3 vertex2Color = clippedVertices[clippedVertexIndex + 2].vertexNormal;
+			float3 vertex0Normal = clippedVertices[clippedVertexIndex].vertexNormal;
+			float3 vertex1Normal = clippedVertices[clippedVertexIndex + 1].vertexNormal;
+			float3 vertex2Normal = clippedVertices[clippedVertexIndex + 2].vertexNormal;
 
 			float2 vertex0UV = clippedVertices[clippedVertexIndex].vertexUVs;
 			float2 vertex1UV = clippedVertices[clippedVertexIndex + 1].vertexUVs;
@@ -139,9 +143,9 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 				vertex1Position = vertex2Position;
 				vertex2Position = vertexSwap;
 
-				float3 colorSwap = vertex1Color;
-				vertex1Color = vertex2Color;
-				vertex2Color = colorSwap;
+				float3 colorSwap = vertex1Normal;
+				vertex1Normal = vertex2Normal;
+				vertex2Normal = colorSwap;
 
 				float2 uvSwap = vertex1UV;
 				vertex1UV = vertex2UV;
@@ -211,16 +215,24 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 										*frameBufferDepth = subPixelDepth;
 									}
 
+									float3 pixelNormal = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Normal, vertex1Normal, vertex2Normal);
 									float3 pixelColor = (float3){ 0 };
-									if (!command->mesh.usingAlbedoTexture)
+									if (!command->mesh.usingAlbedoTexture || !renderingSettingsTexturing)
 									{
-										pixelColor = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Color, vertex1Color, vertex2Color);
+										pixelColor = pixelNormal;
 									}
 									else
 									{
 										float2 interpolatedUV = Float2GetTriangleInterpolatedValues(barycentricCoefficients, vertex0UV, vertex1UV, vertex2UV);
 										pixelColor = SampleTextureAtUVCoord(&command->mesh.textureData, interpolatedUV);
 									}
+
+									if (!renderingSettingsLighting)
+									{
+										float nol = max(Float3DotF(pixelNormal, directionalLightDirection) * 0.5f + 0.5f, 0.0f);
+										pixelColor = Float3MulF(pixelColor, nol);
+									}
+
 									*GetMSAASampleColorAt(frameBuffer, x, y, sampleIndex) = pixelColor;
 									anySampleInsideTriangle = true;
 								}
@@ -268,15 +280,23 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 									*frameBufferDepth = pixelDepth;
 								}
 
-								float3 pixelColor = (float3){ 0 };
-								if (!command->mesh.usingAlbedoTexture)
+								float3 pixelNormal = Float3Normalize(Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Normal, vertex1Normal, vertex2Normal));
+								float3 pixelColor = (float3){ 0 }; 
+								if (renderingSettingsTexturing && command->drawSettings.textured)
 								{
-									pixelColor = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Color, vertex1Color, vertex2Color);
+									float2 interpolatedUV = Float2GetTriangleInterpolatedValues(barycentricCoefficients, vertex0UV, vertex1UV, vertex2UV);
+									pixelColor = SampleTextureAtUVCoord(&command->mesh.textureData, interpolatedUV);
 								}
 								else
 								{
-									float2 interpolatedUV = Float2GetTriangleInterpolatedValues(barycentricCoefficients, vertex0UV, vertex1UV, vertex2UV);
-									pixelColor = SampleTextureAtUVCoord(&command->mesh.textureData, interpolatedUV); 
+									pixelColor = Float3Abs(pixelNormal);
+								}
+
+								if (renderingSettingsLighting && command->drawSettings.lit)
+								{
+									float3 worldNormal = Float3Normalize(Matrix3x3VectorMul(&command->mesh.modelToWorld, pixelNormal));
+									float nol = max(Float3DotF(worldNormal, directionalLightDirection) * 0.5f + 0.5f, 0.0f);
+									pixelColor = Float3MulF(pixelColor, nol);
 								}
 
 								float4 rgbaColor = AsPoint(pixelColor);

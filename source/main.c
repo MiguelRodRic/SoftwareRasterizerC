@@ -21,7 +21,9 @@ void DisplayTimeAndOptions(const float deltaTime, SDL_Renderer** rendererPtr, SD
     SDL_SetRenderScale(*rendererPtr, 1.5f, 1.5f);
     SDL_RenderDebugTextFormat(*rendererPtr, 28, 45, renderingSettingsMSAAx4 ? "\"M\" to disable MSAAx4" : "\"M\" to enable MSAAx4");
     SDL_RenderDebugTextFormat(*rendererPtr, 28, 60, renderingSettingsMultithreading ? "\"T\" to disable multihreading" : "\"T\" to enable multihreading");
-    SDL_RenderDebugTextFormat(*rendererPtr, 28, 75, "1 - 7 to draw a different sample");
+    SDL_RenderDebugTextFormat(*rendererPtr, 28, 75, renderingSettingsTexturing ? "\"X\" to disable textures" : "\"X\" to enable textures");
+    SDL_RenderDebugTextFormat(*rendererPtr, 28, 90, renderingSettingsLighting ? "\"L\" to disable lighting" : "\"L\" to enable lighting");
+    SDL_RenderDebugTextFormat(*rendererPtr, 28, 105, "1 - 7 to draw a different sample");
 }
 
 int SetupSDLWindowAndRenderer(SDL_Window** windowPtr, SDL_Renderer** rendererPtr, InputState* inputState)
@@ -106,6 +108,14 @@ int MainLoop(SDL_Window* window, SDL_Renderer* renderer, InputState* inputState)
                 if (event.key.scancode == SDL_SCANCODE_M)
                 {
                     renderingSettingsMSAAx4 = !renderingSettingsMSAAx4;
+                }
+                if (event.key.scancode == SDL_SCANCODE_X)
+                {
+                    renderingSettingsTexturing = !renderingSettingsTexturing;
+                }
+                if (event.key.scancode == SDL_SCANCODE_L)
+                {
+                    renderingSettingsLighting = !renderingSettingsLighting;
                 }
                 if (event.key.scancode >= SDL_SCANCODE_1 && event.key.scancode <= SDL_SCANCODE_0)
                 {

@@ -40,8 +40,15 @@ typedef struct
 
 typedef struct
 {
+	bool textured;
+	bool lit;
+} DrawSettings;
+
+typedef struct
+{
 	Mesh mesh;
 	enum CullMode cullmode;
+	DrawSettings drawSettings;
 	DepthSettings depthSettings;
 } DrawCmd;
 

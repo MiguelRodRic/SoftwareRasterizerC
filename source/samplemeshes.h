@@ -8,25 +8,19 @@
 const char* meshFileNames[] =
 {
     "assets/utah_teapot.obj",
-    "assets/model.obj",
-    "assets/Gun.obj",
-    "assets/sting-sword.obj",
+    "assets/male_head.obj",
 };
 
 const char* meshAlbedoFileNames[] =
 {
-    "assets/green_metal.jpg",
-    "assets/concrete.jpg",
-    "assets/concrete.jpg",
-    "assets/concrete.jpg",
+    "assets/plasterwall__beige.jpg",
+    "assets/plasterwall__beige.jpg",
 };
 
 enum FileMeshSamples
 {
     UtahTeapot,
-    Cube,
-    Revolver,
-    Sting,
+    MaleHead,
     // Insert new meshes here
     FileMeshCount,
     FileMeshMax = FILE_MESH_COUNT

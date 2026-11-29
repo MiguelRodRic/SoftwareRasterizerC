@@ -29,14 +29,19 @@ void DrawSampleRectangle(FrameBuffer* frameBuffer, Viewport* viewport, InputStat
     
     model = MatrixMul(&model, &inputTransformMatrix);
 
+    float3x3 invModel = InverseMatrix3x3(Get3x3From4x4(model));
+    rectangleMesh.modelToWorld = Transpose3x3(invModel);
+
     float4x4 projectionMatrix = PerspectiveProjection(0.01f, 10.0f, (float)M_PI / 3.0f, (float)viewport->width * 1.0f / (float)viewport->height);
     float4x4 projectionViewMatrix = MatrixMul(&projectionMatrix, &model);
 
     rectangleMesh.transform = projectionViewMatrix;
 
+    DrawSettings drawSettings = { false, false };
+
     DepthSettings depthSettings = { true, Less };
 
-    DrawCmd rectangleCommand = { rectangleMesh, CullNone, depthSettings };
+    DrawCmd rectangleCommand = { rectangleMesh, CullNone, drawSettings, depthSettings };
 
     DispatchDrawCommand(frameBuffer, viewport, &rectangleCommand);
 }
@@ -53,15 +58,20 @@ void DrawSampleCube(FrameBuffer* frameBuffer, Viewport* viewport, InputState* in
     model = MatrixMul(&model, &firstRotationMatrix);
     model = MatrixMul(&model, &secondRotationMatrix);
 
+    float3x3 invModel = InverseMatrix3x3(Get3x3From4x4(model));
+    cubeMesh.modelToWorld = Transpose3x3(invModel);
+
     float4x4 view = Translate((float3) { 0.0f, 0.0f, -5.0f });
     float4x4 projectionMatrix = PerspectiveProjection(0.01f, 10.0f, (float)M_PI / 3.0f, (float)viewport->width * 1.0f / (float)viewport->height);
     float4x4 projectionViewMatrix = MatrixMul(&projectionMatrix, &view);
     
     cubeMesh.transform = MatrixMul(&projectionViewMatrix, &model);
 
+    DrawSettings drawSettings = { false, false };
+
     DepthSettings depthSettings = { true, Less };
 
-    DrawCmd cubeCommand = { cubeMesh, CullBackFace, depthSettings };
+    DrawCmd cubeCommand = { cubeMesh, CullBackFace, drawSettings, depthSettings };
 
     DispatchDrawCommand(frameBuffer, viewport, &cubeCommand);
 }
@@ -77,6 +87,9 @@ void DrawSampleCubeSet(FrameBuffer* frameBuffer, Viewport* viewport, InputState*
     model = MatrixMul(&model, &firstRotationMatrix);
     model = MatrixMul(&model, &secondRotationMatrix);
 
+    float3x3 invModel = InverseMatrix3x3(Get3x3From4x4(model));
+    cubeMesh.modelToWorld = Transpose3x3(invModel);
+
     float4x4 view = Translate((float3) { 0.0f, 0.0f, -5.0f });
 
     float4x4 projectionMatrix = PerspectiveProjection(0.01f, 10.0f, (float)M_PI / 3.0f, (float)viewport->width * 1.0f / (float)viewport->height);
@@ -90,9 +103,11 @@ void DrawSampleCubeSet(FrameBuffer* frameBuffer, Viewport* viewport, InputState*
 
         cubeMesh.transform = MatrixMul(&projectionViewMatrix, &iterationModel);
 
+        DrawSettings drawSettings = { false, false };
+
         DepthSettings depthSettings = { true, Less };
 
-        DrawCmd cubeCommand = { cubeMesh, CullBackFace, depthSettings };
+        DrawCmd cubeCommand = { cubeMesh, CullBackFace, drawSettings, depthSettings };
 
         DispatchDrawCommand(frameBuffer, viewport, &cubeCommand);
     }
@@ -103,11 +118,17 @@ void DrawSampleTriangle(FrameBuffer* frameBuffer, Viewport* viewport, InputState
     Mesh triangleMesh = GetTriangleSampleMesh();
 
     float4x4 model = GetInputTransformMatrix(inputState);
+
+    float3x3 invModel = InverseMatrix3x3(Get3x3From4x4(model));
+    triangleMesh.modelToWorld = Transpose3x3(invModel);
+
     triangleMesh.transform = MatrixMul(&model, &triangleMesh.transform);
+
+    DrawSettings drawSettings = { false, false };
 
     DepthSettings depthSettings = { true, Less };
 
-    DrawCmd triangleCommand = { triangleMesh, CullNone, depthSettings };
+    DrawCmd triangleCommand = { triangleMesh, CullNone, drawSettings, depthSettings };
 
     DispatchDrawCommand(frameBuffer, viewport, &triangleCommand);
 }
@@ -117,6 +138,10 @@ void DrawSampleTriangleGrid(FrameBuffer* frameBuffer, Viewport* viewport, InputS
     Mesh triangleMesh = GetTriangleSampleMesh();
 
     float4x4 model = GetInputTransformMatrix(inputState);
+
+    float3x3 invModel = InverseMatrix3x3(Get3x3From4x4(model));
+    triangleMesh.modelToWorld = Transpose3x3(invModel);
+
     triangleMesh.transform = MatrixMul(&model, &triangleMesh.transform);
     for (int triangleIndex = 0; triangleIndex < 100; triangleIndex++)
     {
@@ -136,9 +161,11 @@ void DrawSampleTriangleGrid(FrameBuffer* frameBuffer, Viewport* viewport, InputS
 
         triangleMesh.baseColor = (float4){ (float)(triangleIndex % 3 == 0), (float)(triangleIndex % 3 == 1), (float)(triangleIndex % 3 == 2), 1.0f };
 
+        DrawSettings drawSettings = { false, false };
+
         DepthSettings depthSettings = { true, Less };
 
-        DrawCmd triangleCommand = { triangleMesh, CullNone, depthSettings };
+        DrawCmd triangleCommand = { triangleMesh, CullNone, drawSettings, depthSettings };
         DispatchDrawCommand(frameBuffer, viewport, &triangleCommand);
     }
 }
@@ -149,6 +176,8 @@ void DrawMeshFromFile(enum FileMeshSamples meshSample, FrameBuffer* frameBuffer,
         return;
 
     FileMesh* fileMesh = &fileMeshes[meshSample];
+
+    DrawSettings drawSettings = { false, true };
 
     if (!fileMesh->loaded)
     {
@@ -167,13 +196,26 @@ void DrawMeshFromFile(enum FileMeshSamples meshSample, FrameBuffer* frameBuffer,
 
         const char* textureFileName = meshAlbedoFileNames[meshSample];
 
-        LoadTextureData(textureFileName, &fileMesh->meshData.textureData, 3);
-        fileMesh->meshData.usingAlbedoTexture = true;
+        if (strcmp(textureFileName, "None") == 0)
+        {
+            fileMesh->meshData.usingAlbedoTexture = false;
+        }
+        else
+        {
+            fileMesh->meshData.usingAlbedoTexture = true;
+        }
 
+        LoadTextureData(textureFileName, &fileMesh->meshData.textureData, 3);
         fileMesh->loaded = true;
     }
+    
+    drawSettings.textured = fileMesh->meshData.usingAlbedoTexture;
 
     float4x4 model = GetInputTransformMatrix(inputState);
+
+    float3x3 invModel = InverseMatrix3x3(Get3x3From4x4(model));
+    fileMesh->meshData.modelToWorld = Transpose3x3(invModel);
+
     float4x4 view = Translate((float3) { 0.0f, -1.5f, -5.0f });
 
     float4x4 projectionMatrix = PerspectiveProjection(0.01f, 10.0f, (float)M_PI / 3.0f, (float)viewport->width * 1.0f / (float)viewport->height);
@@ -183,7 +225,7 @@ void DrawMeshFromFile(enum FileMeshSamples meshSample, FrameBuffer* frameBuffer,
 
     DepthSettings depthSettings = { true, Less };
 
-    DrawCmd meshCommand = { fileMesh->meshData, CullBackFace, depthSettings };
+    DrawCmd meshCommand = { fileMesh->meshData, CullBackFace, drawSettings, depthSettings };
 
     DispatchDrawCommand(frameBuffer, viewport, &meshCommand);
 }
@@ -211,10 +253,7 @@ void DrawSample(FrameBuffer* frameBuffer, Viewport* viewport, InputState* inputS
             DrawMeshFromFile(UtahTeapot, frameBuffer, viewport, inputState, time);
             break;
         case 6:
-            DrawMeshFromFile(Revolver, frameBuffer, viewport, inputState, time);
-            break;
-        case 7:
-            DrawMeshFromFile(Sting, frameBuffer, viewport, inputState, time);
+            DrawMeshFromFile(MaleHead, frameBuffer, viewport, inputState, time);
             break;
         default:
             DrawSampleTriangle(frameBuffer, viewport, inputState);

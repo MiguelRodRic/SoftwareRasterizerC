@@ -42,6 +42,7 @@ typedef struct
 typedef struct
 {
 	float4x4 transform;
+	float3x3 modelToWorld;
 	float4 baseColor;
 	MeshVertexAttributes vertexAttributes;
 	uint32_t vertexCount;
