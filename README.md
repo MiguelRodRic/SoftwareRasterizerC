@@ -1,8 +1,3 @@
-
-https://github.com/user-attachments/assets/104854c8-eeeb-4ecd-9542-1deb07f89bfe
-
-https://github.com/user-attachments/assets/1bc944f0-28a5-412e-9e14-3595197bf30a
-
 # SoftwareRasterizerC
 
 The aim of the project was to implement a simple yet performant enough software rasterizer. The core algorithm and implementation was based on the following documentation:
@@ -19,6 +14,12 @@ Some of the main features of the rasterizer:
 - Naive SMAAx4 support
 - Very simple .obj file reader (enough to load a few sample meshes)
 - Simple OMP-based multithreading and some SIMD instruction support for better performance
+
+Some clips from meshes being rendered using the project:
+
+https://github.com/user-attachments/assets/104854c8-eeeb-4ecd-9542-1deb07f89bfe
+
+https://github.com/user-attachments/assets/1bc944f0-28a5-412e-9e14-3595197bf30a
 
 External dependencies being used:
 - SDL3 for window and input management (https://wiki.libsdl.org/SDL3/INTRO-visualstudio)
