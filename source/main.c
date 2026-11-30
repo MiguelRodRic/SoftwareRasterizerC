@@ -23,7 +23,7 @@ void DisplayTimeAndOptions(const float deltaTime, SDL_Renderer** rendererPtr, SD
     SDL_RenderDebugTextFormat(*rendererPtr, 28, 60, renderingSettingsMultithreading ? "\"T\" to disable multihreading" : "\"T\" to enable multihreading");
     SDL_RenderDebugTextFormat(*rendererPtr, 28, 75, renderingSettingsTexturing ? "\"X\" to disable textures" : "\"X\" to enable textures");
     SDL_RenderDebugTextFormat(*rendererPtr, 28, 90, renderingSettingsLighting ? "\"L\" to disable lighting" : "\"L\" to enable lighting");
-    SDL_RenderDebugTextFormat(*rendererPtr, 28, 105, "1 - 7 to draw a different sample");
+    SDL_RenderDebugTextFormat(*rendererPtr, 28, 105, "1 - 6 to draw a different sample");
 }
 
 int SetupSDLWindowAndRenderer(SDL_Window** windowPtr, SDL_Renderer** rendererPtr, InputState* inputState)
