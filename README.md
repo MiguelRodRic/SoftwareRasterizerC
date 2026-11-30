@@ -22,9 +22,9 @@ https://github.com/user-attachments/assets/104854c8-eeeb-4ecd-9542-1deb07f89bfe
 https://github.com/user-attachments/assets/1bc944f0-28a5-412e-9e14-3595197bf30a
 
 External dependencies being used:
-- SDL3 for window and input management (https://wiki.libsdl.org/SDL3/INTRO-visualstudio)
-- OpenMP for simple multithreading support
-- stb_image for loading texture files (https://github.com/nothings/stb/blob/master/stb_image.h)
+- SDL3 for window and input management -> https://wiki.libsdl.org/SDL3/INTRO-visualstudio
+- OpenMP for simple multithreading support -> https://www.openmp.org/
+- stb_image for loading texture files -> https://github.com/nothings/stb/blob/master/stb_image.h
 
 Assets being used:
 - Utah teapot -> https://graphics.cs.utah.edu/teapot/
