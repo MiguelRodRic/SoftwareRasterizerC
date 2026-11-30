@@ -220,6 +220,11 @@ uint32_t* GetMSAASampleDepthAt(FrameBuffer* image, const uint32_t x, const uint3
 
 void ResolveMSAASamples(FrameBuffer* image)
 {
+#if SIMD_SUPPORT
+	simdVecInt signBit = _mm_set1_epi32((int)0x80000000u);
+	simdVecInt noDepth = _mm_xor_si128(_mm_set1_epi32(UINT32_MAX), signBit);
+	simdVec background = _mm_set1_ps(1.0f);
+#endif
 	for (uint32_t y = 0; y < image->imageHeight; ++y)
 	{
 		for (uint32_t x = 0; x < image->imageWidth; ++x)
@@ -229,24 +234,19 @@ void ResolveMSAASamples(FrameBuffer* image)
 				const uint32_t index = (image->imageWidth * y * MSAA4_SAMPLE_COUNT) + x * MSAA4_SAMPLE_COUNT;
 				float3 resolvedColor = (float3){ 0 };
 #if SIMD_SUPPORT
-				simdVec zero = _mm_set1_ps(0.0f);
-
 				simdVecInt msaaDepths = _mm_load_si128((simdVecInt*)&image->msaaSampleDepths[index]);
 
 				// We need uint -> int space conversions as the cmp instructions don't support uint
-				simdVecInt signBit = _mm_set1_epi32((int)0x80000000u);
 				simdVecInt msaaDepthsSigned = _mm_xor_si128(msaaDepths, signBit);
-				simdVecInt noDepth = _mm_xor_si128(_mm_set1_epi32(UINT32_MAX), signBit);
 				simdMask depthMask = _mm_cmp_epi32_mask(msaaDepthsSigned, noDepth, _MM_CMPINT_LT);
 
 				simdVec msaaSamplesR = _mm_setr_ps(image->msaaSampleColors[index].x, image->msaaSampleColors[index + 1].x, image->msaaSampleColors[index + 2].x, image->msaaSampleColors[index + 3].x);
 				simdVec msaaSamplesG = _mm_setr_ps(image->msaaSampleColors[index].y, image->msaaSampleColors[index + 1].y, image->msaaSampleColors[index + 2].y, image->msaaSampleColors[index + 3].y);
 				simdVec msaaSamplesB = _mm_setr_ps(image->msaaSampleColors[index].z, image->msaaSampleColors[index + 1].z, image->msaaSampleColors[index + 2].z, image->msaaSampleColors[index + 3].z);
-				simdVec background = _mm_set1_ps(1.0f);
 
-				simdVec resolvedColorR = _mm_mask_add_ps(background, depthMask, zero, msaaSamplesR);
-				simdVec resolvedColorG = _mm_mask_add_ps(background, depthMask, zero, msaaSamplesG);
-				simdVec resolvedColorB = _mm_mask_add_ps(background, depthMask, zero, msaaSamplesB);
+				simdVec resolvedColorR = _mm_mask_mov_ps(background, depthMask, msaaSamplesR);
+				simdVec resolvedColorG = _mm_mask_mov_ps(background, depthMask, msaaSamplesG);
+				simdVec resolvedColorB = _mm_mask_mov_ps(background, depthMask, msaaSamplesB);
 				
 				resolvedColorR = _mm_hadd_ps(resolvedColorR, resolvedColorR);
 				resolvedColorR = _mm_hadd_ps(resolvedColorR, resolvedColorR);
@@ -281,6 +281,11 @@ void ResolveMSAASamples(FrameBuffer* image)
 
 void ResolveMSAASamplesMultiThreaded(FrameBuffer* image, Viewport* threadViewport)
 {
+#if SIMD_SUPPORT
+	simdVecInt signBit = _mm_set1_epi32((int)0x80000000u);
+	simdVecInt noDepth = _mm_xor_si128(_mm_set1_epi32(UINT32_MAX), signBit);
+	simdVec background = _mm_set1_ps(1.0f);
+#endif
 	for (uint32_t y = threadViewport->viewMinY; y < threadViewport->viewMaxY; ++y)
 	{
 		for (uint32_t x = threadViewport->viewMinX; x < threadViewport->viewMaxX; ++x)
@@ -290,24 +295,19 @@ void ResolveMSAASamplesMultiThreaded(FrameBuffer* image, Viewport* threadViewpor
 				const uint32_t index = (image->imageWidth * y * MSAA4_SAMPLE_COUNT) + x * MSAA4_SAMPLE_COUNT;
 				float3 resolvedColor = (float3){ 0 };
 #if SIMD_SUPPORT
-				simdVec zeros = _mm_setzero_ps();
-
 				simdVecInt msaaDepths = _mm_load_si128((simdVecInt*)&image->msaaSampleDepths[index]);
 
 				// We need uint -> int space conversions as the cmp instructions don't support uint
-				simdVecInt signBit = _mm_set1_epi32((int)0x80000000u);
 				simdVecInt msaaDepthsSigned = _mm_xor_si128(msaaDepths, signBit);
-				simdVecInt noDepth = _mm_xor_si128(_mm_set1_epi32(UINT32_MAX), signBit);
 				simdMask depthMask = _mm_cmp_epi32_mask(msaaDepthsSigned, noDepth, _MM_CMPINT_LT);
 
 				simdVec msaaSamplesR = _mm_setr_ps(image->msaaSampleColors[index].x, image->msaaSampleColors[index + 1].x, image->msaaSampleColors[index + 2].x, image->msaaSampleColors[index + 3].x);
 				simdVec msaaSamplesG = _mm_setr_ps(image->msaaSampleColors[index].y, image->msaaSampleColors[index + 1].y, image->msaaSampleColors[index + 2].y, image->msaaSampleColors[index + 3].y);
 				simdVec msaaSamplesB = _mm_setr_ps(image->msaaSampleColors[index].z, image->msaaSampleColors[index + 1].z, image->msaaSampleColors[index + 2].z, image->msaaSampleColors[index + 3].z);
-				simdVec background = _mm_set1_ps(1.0f);
 
-				simdVec resolvedColorR = _mm_mask_add_ps(background, depthMask, zeros, msaaSamplesR);
-				simdVec resolvedColorG = _mm_mask_add_ps(background, depthMask, zeros, msaaSamplesG);
-				simdVec resolvedColorB = _mm_mask_add_ps(background, depthMask, zeros, msaaSamplesB);
+				simdVec resolvedColorR = _mm_mask_mov_ps(background, depthMask, msaaSamplesR);
+				simdVec resolvedColorG = _mm_mask_mov_ps(background, depthMask, msaaSamplesG);
+				simdVec resolvedColorB = _mm_mask_mov_ps(background, depthMask, msaaSamplesB);
 
 				resolvedColorR = _mm_hadd_ps(resolvedColorR, resolvedColorR);
 				resolvedColorR = _mm_hadd_ps(resolvedColorR, resolvedColorR);
@@ -319,6 +319,7 @@ void ResolveMSAASamplesMultiThreaded(FrameBuffer* image, Viewport* threadViewpor
 				resolvedColorB = _mm_hadd_ps(resolvedColorB, resolvedColorB);
 
 				resolvedColor = (float3){ _mm_cvtss_f32(resolvedColorR), _mm_cvtss_f32(resolvedColorG), _mm_cvtss_f32(resolvedColorB) };
+
 #else
 				for (uint32_t sampleIndex = 0; sampleIndex < MSAA4_SAMPLE_COUNT; ++sampleIndex)
 				{
