@@ -46,8 +46,15 @@ typedef struct
 
 typedef struct
 {
+	float3 directionalLightColor;
+	float3 directionalLightDirection;
+} LightingData;
+
+typedef struct
+{
 	Mesh mesh;
-	enum CullMode cullmode;
+	LightingData lightData;
+	enum CullMode cullMode;
 	DrawSettings drawSettings;
 	DepthSettings depthSettings;
 } DrawCmd;
@@ -738,3 +745,8 @@ void SIMDSampleTextureAtUVCoords(const TextureData* texture, simdVec Us, simdVec
 	*outInterpolatedValuesB = _mm_mul_ps(_mm_cvtepi32_ps(bValues), rcpRGB);
 }
 #endif
+
+float3 GetPointInCircle(float3 center, float radius, float t)
+{
+	return (float3)	{ center.x + (radius * sinf(t)), center.y, center.z + (radius * cosf(t)) };
+}

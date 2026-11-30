@@ -18,8 +18,6 @@ bool renderingSettingsMSAAx4 = false;
 bool renderingSettingsTexturing = true;
 bool renderingSettingsLighting = false;
 
-float3 directionalLightDirection = {{0.0f, 1.0f, 0.0f}};
-
 Viewport GetThreadViewportRect(const Viewport* viewport, const uint32_t threadId, const uint32_t threadMask, const uint32_t threadShift)
 {
 	uint32_t threadTileCoordX = threadId & threadMask;
@@ -132,7 +130,7 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 
 			bool triangleIsCCW = (determinant012 < 0.0f);
 
-			if (ShouldTriangleBeCulled(triangleIsCCW, command->cullmode))
+			if (ShouldTriangleBeCulled(triangleIsCCW, command->cullMode))
 			{
 				continue;
 			}
@@ -217,19 +215,20 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 
 									float3 pixelNormal = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Normal, vertex1Normal, vertex2Normal);
 									float3 pixelColor = (float3){ 0 };
-									if (!command->mesh.usingAlbedoTexture || !renderingSettingsTexturing)
-									{
-										pixelColor = pixelNormal;
-									}
-									else
+									if (renderingSettingsTexturing && command->drawSettings.textured)
 									{
 										float2 interpolatedUV = Float2GetTriangleInterpolatedValues(barycentricCoefficients, vertex0UV, vertex1UV, vertex2UV);
 										pixelColor = SampleTextureAtUVCoord(&command->mesh.textureData, interpolatedUV);
 									}
-
-									if (!renderingSettingsLighting)
+									else
 									{
-										float nol = max(Float3DotF(pixelNormal, directionalLightDirection) * 0.5f + 0.5f, 0.0f);
+										pixelColor = Float3Abs(pixelNormal);
+									}
+
+									if (renderingSettingsLighting && command->drawSettings.lit)
+									{
+										float3 worldNormal = Float3Normalize(Matrix3x3VectorMul(&command->mesh.modelToWorld, pixelNormal));
+										float nol = max(Float3DotF(worldNormal, command->lightData.directionalLightDirection) * 0.5f + 0.5f, 0.0f);
 										pixelColor = Float3MulF(pixelColor, nol);
 									}
 
@@ -280,7 +279,7 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 									*frameBufferDepth = pixelDepth;
 								}
 
-								float3 pixelNormal = Float3Normalize(Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Normal, vertex1Normal, vertex2Normal));
+								float3 pixelNormal = Float3GetTriangleInterpolatedValues(barycentricCoefficients, vertex0Normal, vertex1Normal, vertex2Normal);
 								float3 pixelColor = (float3){ 0 }; 
 								if (renderingSettingsTexturing && command->drawSettings.textured)
 								{
@@ -295,7 +294,7 @@ void Draw(FrameBuffer* frameBuffer, const Viewport* viewport, const DrawCmd* com
 								if (renderingSettingsLighting && command->drawSettings.lit)
 								{
 									float3 worldNormal = Float3Normalize(Matrix3x3VectorMul(&command->mesh.modelToWorld, pixelNormal));
-									float nol = max(Float3DotF(worldNormal, directionalLightDirection) * 0.5f + 0.5f, 0.0f);
+									float nol = max(Float3DotF(worldNormal, command->lightData.directionalLightDirection) * 0.5f + 0.5f, 0.0f);
 									pixelColor = Float3MulF(pixelColor, nol);
 								}
 

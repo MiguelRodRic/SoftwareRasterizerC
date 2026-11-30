@@ -13,7 +13,7 @@ const char* meshFileNames[] =
 
 const char* meshAlbedoFileNames[] =
 {
-    "assets/plasterwall__beige.jpg",
+    "assets/moon.jpg",
     "assets/plasterwall__beige.jpg",
 };
 
